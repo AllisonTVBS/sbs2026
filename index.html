@@ -391,7 +391,7 @@ footer{background:#03050f;border-top:1px solid var(--line)}
  <p class="intro">新生代的年末首秀與師兄團的接力，是今年雙夜舞台的另一條看點。</p>
  <div class="car">
   <button class="car-btn prev" type="button" aria-label="上一組" disabled>&#8249;</button>
-  <div class="car-track" tabindex="0" role="region" aria-label="藝人焦點文章">
+  <div class="car-track" id="preTrack" tabindex="0" role="region" aria-label="藝人焦點文章">
   <a class="card" href="https://news.tvbs.com.tw/entertainment/jk-pop/4065138" target="_blank" rel="noopener"><div class="thumb"><img src="https://news-images.tvbs.com.tw/api/v1/image/01a0277a-a1ed-73b2-8cb6-9c6bcecefd05.jpg?w=1067&h=600&t=16x9&c=0,8,1900,1077&w=800&h=450" alt="SBS歌謠大戰／CORTIS狂潮不降溫！AAA唱完再攻年末舞台　與師兄TXT分戰2夜" loading="lazy" onerror="this.remove()"></div><div class="body"><span class="kicker">CORTIS、TXT</span><h3>SBS歌謠大戰／CORTIS狂潮不降溫！AAA唱完再攻年末舞台　與師兄TXT分戰2夜</h3></div></a><a class="card" href="https://news.tvbs.com.tw/entertainment/jk-pop/4065043" target="_blank" rel="noopener"><div class="thumb"><img src="https://news-images.tvbs.com.tw/api/v1/image/01a27328-cc54-7947-812f-5a8bc919c62b.jpeg?w=1067&h=600&t=16x9&c=0,0,1280,720&w=800&h=450" alt="SBS歌謠大戰／李秀滿復仇記開戰！「A2O軍團」首登年末舞台　正面交鋒SM、HYBE前輩" loading="lazy" onerror="this.remove()"></div><div class="body"><span class="kicker">A2O</span><h3>SBS歌謠大戰／李秀滿復仇記開戰！「A2O軍團」首登年末舞台　正面交鋒SM、HYBE前輩</h3></div></a>
   </div>
   <button class="car-btn next" type="button" aria-label="下一組">&#8250;</button>
@@ -481,6 +481,7 @@ document.querySelectorAll('.car:not(.lvcar)').forEach(function(car){
   settings:'',
   news:'',
   video:'',
+  articles:'https://docs.google.com/spreadsheets/d/e/2PACX-1vQGkmPaEeQ5b7C-AW-JDowJA6zNK0szkwOoftPEZOxkUVM1DJdd6Xq9mPQX2RjBhcdZCg4akv89tafm/pub?gid=1516702586&single=true&output=csv',
   refreshSec:60
  };
  var DEMO=/[?&]livedemo=1/.test(location.search);
@@ -563,9 +564,33 @@ function liveLoad(){
    apply(c,objs(r[1]).filter(function(n){return n.顯示!=='否'&&n.標題}),objs(r[2]).filter(function(v){return v.顯示!=='否'&&yid(v.YouTube網址)}))
   }).catch(function(){});
  }
+ // ===== 稿單自動更新：預熱文章進PART 3，即時新聞進即時區塊 =====
+ var ART={sig:''};
+ function dayOf(d){return /^0?12\/0?24/.test(d)?'Day1':(/^0?12\/0?25/.test(d)?'Day2':'')}
+ function preCard(a){
+  var c=document.createElement('a');c.className='card';c.href=a.網址;c.target='_blank';c.rel='noopener';
+  var th=document.createElement('div');th.className='thumb';
+  if(safe(a.圖片網址)){var im=document.createElement('img');im.src=a.圖片網址;im.alt=a.標題;im.loading='lazy';im.onerror=function(){this.remove()};th.appendChild(im)}
+  var b=document.createElement('div');b.className='body';
+  var k=document.createElement('span');k.className='kicker';k.textContent='SBS歌謠大戰';
+  var h=document.createElement('h3');h.textContent=a.標題;
+  b.appendChild(k);b.appendChild(h);c.appendChild(th);c.appendChild(b);return c}
+ function artLoad(){
+  if(DEMO||!LIVE_CFG.articles)return Promise.resolve();
+  return get(LIVE_CFG.articles).then(function(r){
+   var a=objs(r).filter(function(x){return x.顯示!=='否'&&x.標題&&safe(x.網址)});
+   var sig=JSON.stringify(a);if(sig===ART.sig)return;ART.sig=sig;
+   var pre=a.filter(function(x){return x.分層==='預熱'}).reverse();
+   var tr=document.getElementById('preTrack');
+   if(pre.length&&tr){tr.innerHTML='';pre.forEach(function(x){tr.appendChild(preCard(x))});tr.scrollLeft=0;window.dispatchEvent(new Event('resize'))}
+   var news=a.filter(function(x){return x.分層==='即時'&&dayOf(x.日期)}).map(function(x){return{Day:dayOf(x.日期),標籤:'即時新聞',標題:x.標題,網址:x.網址,圖片網址:x.圖片網址}});
+   if(news.length)apply({啟用:'是'},news,LV.vid);
+  }).catch(function(){});
+ }
+
  document.getElementById('lvDays').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;LV.dayset=1;setDay(b.dataset.d);renderNews()});
- liveLoad();
- setInterval(function(){if(!document.hidden)liveLoad()},LIVE_CFG.refreshSec*1000);
+ liveLoad();artLoad();
+ setInterval(function(){if(!document.hidden){liveLoad();artLoad()}},LIVE_CFG.refreshSec*1000);
 })();
 </script>
 </body>
